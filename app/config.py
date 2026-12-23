@@ -6,11 +6,17 @@ class Settings(BaseSettings):
 
     # App settings
     secret_key: str
-
+    algorithm:str
 
     # Local Database settings
     database_url: str = "sqlite:///./mombasa_odms.db"
 
+    # Notification Settings
+    at_api_key:str = ""
+    at_app_name:str = ""
+    at_username: str = ""
+    at_sender_id: str = ""
+    at_environment: Literal["sandbox", "production"] = "sandbox"
 
     # Daraja (Safaricom M-Pesa) settings
     daraja_consumer_key: str = ""

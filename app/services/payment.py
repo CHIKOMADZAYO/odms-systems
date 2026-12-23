@@ -374,6 +374,17 @@ class PaymentService:
                 )
                 await session.commit()
                 return
+            except Exception as exc:
+                # An unexpected exception may happen after Daraja accepted the
+                # request. Keep the payment pending and block an unsafe retry.
+                await session.rollback()
+                await self._mark_indeterminate(
+                    outbox_id,
+                    session_factory,
+                    f"Unexpected error while dispatching payment: {exc}",
+                )
+                logger.exception("Unexpected payment dispatch failure for outbox %s", outbox_id)
+                return
 
             previous_status = payment.status
             payment.provider_request_id = response["CheckoutRequestID"]
