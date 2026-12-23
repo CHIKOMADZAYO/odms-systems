@@ -3,12 +3,13 @@ import jwt
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from passlib.context import CryptContext
+from app.config import settings
 
 
 class AuthHandler:
     security = HTTPBearer()
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    secret = "FARMSTACKsecretString"
+    secret = settings.jwt_secret
 
     def get_password_hash(self, password):
         return self.pwd_context.hash(password)
