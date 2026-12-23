@@ -1,4 +1,4 @@
 ﻿from fastapi import APIRouter
 
 
-dashboard = APIRouter()
+router = APIRouter()

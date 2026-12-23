@@ -1,19 +1,19 @@
 ﻿from fastapi import APIRouter,Depends, HTTPException, status
 from app.services.authentication import AuthHandler
 
-auth = APIRouter()
+router = APIRouter()
 auth_handler = AuthHandler()
 
-@auth.post("/register")
+@router.post("/register")
 async def register():
     return {"message": "Register endpoint"}
 
-@auth.post("/login")
+@router .post("/login")
 async def login():
     return {"message": "Login endpoint"}
 
 
-@auth.post("/logout")
+@router.post("/logout")
 async def logout():
     return {"message": "Logout endpoint"}
 
