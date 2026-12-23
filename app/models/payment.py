@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Column, Numeric
 from sqlmodel import Field, Relationship, SQLModel
 
+if TYPE_CHECKING:
+    from .order import Order  # noqa: F401
 
 class PaymentMethodEnum(str, Enum):
     MPESA = "mpesa"

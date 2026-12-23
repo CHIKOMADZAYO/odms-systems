@@ -12,3 +12,4 @@ wheels/
 __pycache__/
 *.py[cod]
 .venv/
+mombasa_odms.db

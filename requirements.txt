@@ -7,3 +7,7 @@ itsdangerous
 pydantic-settings
 python-multipart
 email-validator
+
+requests
+alembic>=1.20.1
+python-dotenv
