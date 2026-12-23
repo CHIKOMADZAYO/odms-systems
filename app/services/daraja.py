@@ -5,18 +5,19 @@ import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
-
 import httpx
-
-from sqlmodel import Session
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models.payment import Payment, PaymentMethodEnum, PaymentStatusEnum
-
 from app.config import settings
 
 
 class DarajaAPIError(RuntimeError):
     """Raised when Safaricom rejects or cannot complete an API request."""
+
+
+class DarajaIndeterminateError(DarajaAPIError):
+    """Raised when a request outcome is unknown and may have reached Safaricom."""
 
 
 class DarajaClient:
@@ -95,14 +96,14 @@ class DarajaClient:
                 response = await client.request(method, url, **kwargs)
             response.raise_for_status()
         except httpx.TimeoutException as exc:
-            raise DarajaAPIError("Daraja request timed out") from exc
+            raise DarajaIndeterminateError("Daraja request timed out") from exc
         except httpx.HTTPStatusError as exc:
             detail = exc.response.text[:1000]
             raise DarajaAPIError(
                 f"Daraja returned HTTP {exc.response.status_code}: {detail}"
             ) from exc
         except httpx.RequestError as exc:
-            raise DarajaAPIError("Could not connect to Daraja") from exc
+            raise DarajaIndeterminateError("Could not confirm whether Daraja received the request") from exc
 
         try:
             payload = response.json()
@@ -169,13 +170,36 @@ class DarajaClient:
             raise DarajaAPIError("Daraja accepted STK Push without a CheckoutRequestID")
         return response
 
-    async def initiate_payment_for_record(
-        self,
-        payment: Payment,
-        session: Session,
-        transaction_desc: str = "Order payment",
-    ) -> dict:
-        """Start STK Push for a saved pending payment and save its checkout ID."""
+    async def query_stk_status(self, checkout_request_id: str) -> int | None:
+        """Ask Daraja for the current result code of an STK request."""
+        if not checkout_request_id:
+            raise ValueError("Checkout request ID is required")
+        access_token = await self.get_access_token()
+        timestamp = self.get_timestamp()
+        payload = {
+            "BusinessShortCode": self.shortcode,
+            "Password": self.generate_password(timestamp),
+            "Timestamp": timestamp,
+            "CheckoutRequestID": checkout_request_id,
+        }
+        response = await self._request_json(
+            "POST",
+            f"{self.base_url}/mpesa/stkpushquery/v1/query",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json=payload,
+        )
+        if str(response.get("ResponseCode")) != "0":
+            reason = response.get("ResponseDescription") or response.get("errorMessage")
+            raise DarajaAPIError(f"Daraja rejected STK query: {reason or 'unknown error'}")
+        result_code = response.get("ResultCode")
+        if result_code is None:
+            return None
+        try:
+            return int(result_code)
+        except (TypeError, ValueError) as exc:
+            raise DarajaAPIError("Daraja returned an invalid STK query result") from exc
+    async def initiate_payment_for_record(self, payment: Payment) -> dict:
+        """Send STK Push details for a persisted pending payment."""
         if payment.id is None:
             raise ValueError("Save the pending payment before starting STK Push")
         if payment.status != PaymentStatusEnum.PENDING:
@@ -185,14 +209,9 @@ class DarajaClient:
         if not payment.phone_number:
             raise ValueError("Payment has no customer phone number")
 
-        response = await self.initiate_stk_push(
+        return await self.initiate_stk_push(
             phone_number=payment.phone_number,
             amount=payment.amount,
             account_reference=f"ODMS{payment.order_id}",
-            transaction_desc=transaction_desc,
+            transaction_desc="Order payment",
         )
-        payment.provider_request_id = response["CheckoutRequestID"]
-        session.add(payment)
-        session.commit()
-        session.refresh(payment)
-        return response

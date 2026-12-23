@@ -6,7 +6,6 @@ from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
-# Read server/.env when present; environment variables override it.
 load_dotenv()
 
 from app import models  # noqa: F401 - registers every SQLModel table
@@ -16,6 +15,10 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 database_url = os.getenv("DATABASE_URL", "sqlite:///./mombasa_odms.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = SQLModel.metadata
 

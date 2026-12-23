@@ -1,9 +1,14 @@
 ﻿from datetime import datetime, timezone
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
+if TYPE_CHECKING:
+    from app.models.users import User
+    from app.models.order import Order
+    from app.models.inventory import Product
 
 class ShopStaffRole(str, Enum):
     ATTENDANT = "attendant"

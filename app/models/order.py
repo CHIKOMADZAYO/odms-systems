@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.shop import Shop
     from app.models.users import User
     from app.models.staff import ShopStaff
+    from app.models.inventory import Product
 
 
 

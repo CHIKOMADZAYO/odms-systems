@@ -3,8 +3,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+
+    # App settings
     secret_key: str
+
+
+    # Local Database settings
     database_url: str = "sqlite:///./mombasa_odms.db"
+
+
+    # Daraja (Safaricom M-Pesa) settings
     daraja_consumer_key: str = ""
     daraja_consumer_secret: str = ""
     daraja_passkey: str = ""
