@@ -1,0 +1,9 @@
+﻿fastapi
+uvicorn[standard]
+jinja2
+sqlmodel
+httpx
+itsdangerous
+pydantic-settings
+python-multipart
+email-validator
