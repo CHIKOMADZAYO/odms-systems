@@ -1,8 +1,10 @@
 ﻿"""This file handles the Middleware aspect"""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+import time
+
 
 app=FastAPI()
 
