@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 def mpesa_stk_callback(
     payload: dict[str, Any], session: Session = Depends(get_session)
 ) -> dict[str, int | str]:
-    callback = payload.get("Body", {}).get("stkCallback")
+    body = payload.get("Body")
+    callback = body.get("stkCallback") if isinstance(body, dict) else None
     if not isinstance(callback, dict):
         raise HTTPException(status_code=400, detail="Invalid STK callback body")
 
@@ -46,12 +47,13 @@ def mpesa_stk_callback(
         session.commit()
         return {"ResultCode": 0, "ResultDesc": "Callback received"}
 
-    metadata = callback.get("CallbackMetadata", {}).get("Item", [])
-    if not isinstance(metadata, list):
+    metadata = callback.get("CallbackMetadata")
+    items = metadata.get("Item") if isinstance(metadata, dict) else None
+    if not isinstance(items, list):
         raise HTTPException(status_code=400, detail="Invalid callback metadata")
     values = {
         item.get("Name"): item.get("Value")
-        for item in metadata
+        for item in items
         if isinstance(item, dict) and isinstance(item.get("Name"), str)
     }
     receipt = values.get("MpesaReceiptNumber")

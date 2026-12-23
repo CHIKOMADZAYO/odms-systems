@@ -19,6 +19,7 @@ dependencies = [
     "python-dotenv",
     "pyjwt>=2.15.1",
     "passlib>=1.9.6",
+    "bcrypt>=4.0",
 ]
 
 [build-system]

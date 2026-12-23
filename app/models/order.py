@@ -1,10 +1,17 @@
 ﻿from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
+from typing import Optional,TYPE_CHECKING
 
 from sqlalchemy import Column, Numeric
 from sqlmodel import Field, Relationship, SQLModel
+
+
+if TYPE_CHECKING:
+    from app.models.shop import Shop
+    from app.models.users import User
+    from app.models.staff import ShopStaff
+
 
 
 class OrderStatusEnum(str, Enum):

@@ -1,136 +1,97 @@
-from fastapi import status, HTTPException
-from server.app.models.users import User
-from sqlmodel import select, Session
-from fastapi.responses import JSONResponse    
+﻿from fastapi import HTTPException, status
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
 
+from app.models.users import User
+from app.schema.users import UserCreate, UserRead, UserUpdate
+from app.services.authentication import AuthHandler
 
 
 class UserService:
+    def __init__(self) -> None:
+        self.auth_handler = AuthHandler()
 
-    async  def get_user_by_email(self, email: str,database: Session):
-        """Retrieve a user by email from the database.
-            Args:
-                email (str): The email of the user to retrieve.
-                database (Session): The database session.
-            Returns:
-                User: The retrieved user object.
-        """
+    def get_user_by_email(self, email: str, database: Session) -> User:
         user = database.exec(select(User).where(User.email == email)).first()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        return user
-
-    async def get_user_by_id(self, user_id: int,database: Session):
-        """Retrieve a user by ID from the database.
-            Args:
-                user_id (int): The ID of the user to retrieve.
-                database (Session): The database session.
-            Returns:
-                User: The retrieved user object.
-        """
-        user = database.exec(select(User).where(User.id == user_id)).first()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        return user
-
-    async def create_user(self, user: User,database: Session):
-        """Create a new user in the database.
-            Args:
-                user (User): The user object to be created.
-                database (Session): The database session.
-            Returns:
-                User: The created user object.
-        """
         if user is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="User data is required"
-            )
-        # Check if the email already exists
-        existing_user = database.exec(select(User).where(User.email == user.email)).first()
-        if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="User with this email already exists"
-            )
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        return user
+
+    def get_user_by_id(self, user_id: int, database: Session) -> User:
+        user = database.get(User, user_id)
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        return user
+
+    def create_user(self, user: UserCreate, database: Session) -> JSONResponse:
+        if database.exec(select(User).where(User.email == str(user.email))).first():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User with this email already exists")
+        if database.exec(select(User).where(User.username == user.username)).first():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User with this username already exists")
+
         new_user = User(
             username=user.username,
-            email=user.email,
-            password=user.password,
+            email=str(user.email),
+            password_hash=self.auth_handler.get_password_hash(user.password),
             full_name=user.full_name,
-            role=user.role,
-            is_active=user.is_active
         )
-
         database.add(new_user)
-        database.commit()
-        database.refresh(new_user)
+        try:
+            database.commit()
+            database.refresh(new_user)
+        except IntegrityError as exc:
+            database.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with this email or username already exists",
+            ) from exc
         return JSONResponse(
             status_code=status.HTTP_201_CREATED,
-            content=new_user.dict()
+            content=UserRead.model_validate(new_user).model_dump(mode="json"),
         )
 
-    async def update_user(self, user_id: int, updated_user: User,database: Session):
-        """Update an existing user in the database.
-                Args:
-                    user_id (int): The ID of the user to update.
-                    updated_user (User): The updated user object.
-                    database (Session): The database session.
-                Returns:
-                    User: The updated user object.
-        """
-        # existing_user = database.exec(select(User).where(User.id == user_id)).first()
-        existing_user = await self.get_user_by_id(user_id, database)
-        if not existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        existing_user.username = updated_user.username or existing_user.username
-        existing_user.email = updated_user.email or existing_user.email
-        existing_user.full_name = updated_user.full_name or existing_user.full_name
-        existing_user.role = updated_user.role or existing_user.role
-        existing_user.is_active = updated_user.is_active if updated_user.is_active is not None else existing_user.is_active
-
+    def update_user(self, user_id: int, updated_user: UserUpdate, database: Session) -> JSONResponse:
+        existing_user = self.get_user_by_id(user_id, database)
+        changes = updated_user.model_dump(exclude_unset=True)
+        for field in ("email", "username"):
+            value = changes.get(field)
+            if value is not None:
+                if field == "email":
+                    value = str(value)
+                    changes[field] = value
+                if value != getattr(existing_user, field):
+                    duplicate = database.exec(
+                        select(User).where(getattr(User, field) == value, User.id != user_id)
+                    ).first()
+                    if duplicate is not None:
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=f"User with this {field} already exists",
+                        )
+        for field, value in changes.items():
+            setattr(existing_user, field, value)
         database.add(existing_user)
-        database.commit()
-        database.refresh(existing_user)
+        try:
+            database.commit()
+            database.refresh(existing_user)
+        except IntegrityError as exc:
+            database.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with this email or username already exists",
+            ) from exc
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content=existing_user.dict()
-        )     
+            content=UserRead.model_validate(existing_user).model_dump(mode="json"),
+        )
 
-
-
-
-    async def delete_user(self, user_id: int,database: Session):
-        """Delete a user from the database.
-            Args:
-                user_id (int): The ID of the user to delete.
-                database (Session): The database session.
-            Returns:
-                JSONResponse: A response indicating the deletion status.
-        """
-        existing_user = await self.get_user_by_id(user_id, database)
-        if not existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
+    def delete_user(self, user_id: int, database: Session) -> JSONResponse:
+        existing_user = self.get_user_by_id(user_id, database)
+        username = existing_user.username
         database.delete(existing_user)
         database.commit()
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content={"message": f"User  of {existing_user.username} deleted successfully"}
+            content={"message": f"User {username} deleted successfully"},
         )
-
-
-
-
-

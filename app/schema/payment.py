@@ -1,16 +1,13 @@
 ﻿from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
-
+from pydantic import BaseModel, ConfigDict, Field
 from app.models.payment import PaymentMethodEnum, PaymentStatusEnum
 
 
 class PaymentCreate(BaseModel):
-    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    order_id: int = Field(gt=0)
     phone_number: str = Field(min_length=9, max_length=30)
-    email: EmailStr | None = None
-    order_id: int
 
 
 class PaymentRead(BaseModel):
