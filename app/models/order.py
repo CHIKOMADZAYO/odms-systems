@@ -1,18 +1,10 @@
-﻿from __future__ import annotations
-
-from datetime import datetime, timezone
+﻿from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from sqlalchemy import Column, Numeric
 from sqlmodel import Field, Relationship, SQLModel
-
-if TYPE_CHECKING:
-    from .inventory import Product, SerializedItem
-    from .payment import Payment
-    from .shop import Shop, ShopStaff
-    from .users import User
 
 
 class OrderStatusEnum(str, Enum):
@@ -63,7 +55,7 @@ class OrderItem(SQLModel, table=True):
     # Snapshot the sale price so later catalog price changes don't rewrite history.
     unit_price: Decimal = Field(gt=0, sa_column=Column(Numeric(12, 2), nullable=False))
 
-    order: "Order" = Relationship(back_populates="items")
+    order: Order = Relationship(back_populates="items")
     product: "Product" = Relationship(back_populates="order_items")
     serialized_items: list["SerializedItem"] = Relationship(back_populates="order_item")
 
@@ -77,4 +69,4 @@ class OrderStatusHistory(SQLModel, table=True):
     changed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     changed_by_staff_id: int | None = Field(default=None, foreign_key="shop_staff.id")
 
-    order: "Order" = Relationship(back_populates="status_history")
+    order: Order = Relationship(back_populates="status_history")

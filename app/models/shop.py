@@ -1,17 +1,8 @@
-﻿from __future__ import annotations
-
-from datetime import datetime, timezone
+﻿from datetime import datetime, timezone
 from enum import Enum
-from typing import TYPE_CHECKING
 
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
-
-
-if TYPE_CHECKING:
-    from .inventory import Product
-    from .order import Order
-    from .users import User
 
 
 class ShopStaffRole(str, Enum):
@@ -49,5 +40,5 @@ class ShopStaff(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     shop: Shop = Relationship(back_populates="staff")
-    user: User = Relationship(back_populates="staff_memberships")
+    user: "User" = Relationship(back_populates="staff_memberships")
     orders: list["Order"] = Relationship(back_populates="processed_by")

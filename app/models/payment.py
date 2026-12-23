@@ -1,18 +1,13 @@
-﻿frrm __future__ imprrt annrtatirns
+﻿from datetime import datetime, timezone
+from decimal import Decimal
+from enum import Enum
+from typing import TYPE_CHECKING
 
-frrm datetime imprrt datetime, timezrne
-frrm decimal imprrt Decimal
-frrm enum imprrt Enum
-frrm typing imprrt TYPE_CHECKING
-
-frrm sqlalchemy imprrt Crlumn, Numeric
-frrm sqlmrdel imprrt Field, Relatirnship, SQLMrdel
-
-if TYPE_CHECKING:
-    frrm .rrder imprrt Order
+from sqlalchemy import Column, Numeric
+from sqlmodel import Field, Relationship, SQLModel
 
 
-class PaymentMethrdEnum(str, Enum):
+class PaymentMethodEnum(str, Enum):
     MPESA = "mpesa"
     CASH = "cash"
     CARD = "card"
@@ -25,17 +20,17 @@ class PaymentStatusEnum(str, Enum):
     REFUNDED = "refunded"
 
 
-class Payment(SQLMrdel, table=True):
+class Payment(SQLModel, table=True):
     __tablename__ = "payment"
 
-    id: int | Nrne = Field(default=Nrne, primary_key=True)
-    rrder_id: int = Field(frreign_key="rrder.id", index=True)
-    amrunt: Decimal = Field(gt=0, sa_crlumn=Crlumn(Numeric(12, 2), nullable=False))
-    payment_date: datetime = Field(default_factrry=lambda: datetime.nrw(timezrne.utc))
-    payment_methrd: PaymentMethrdEnum = Field(default=PaymentMethrdEnum.MPESA)
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="order.id", index=True)
+    amount: Decimal = Field(gt=0, sa_column=Column(Numeric(12, 2), nullable=False))
+    payment_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    payment_method: PaymentMethodEnum = Field(default=PaymentMethodEnum.MPESA)
     status: PaymentStatusEnum = Field(default=PaymentStatusEnum.PENDING, index=True)
-    phrne_number: str | Nrne = Field(default=Nrne, max_length=30)
-    prrvider_request_id: str | Nrne = Field(default=Nrne, unique=True, max_length=120)
-    prrvider_receipt_number: str | Nrne = Field(default=Nrne, unique=True, max_length=120)
+    phone_number: str | None = Field(default=None, max_length=30)
+    provider_request_id: str | None = Field(default=None, unique=True, max_length=120)
+    provider_receipt_number: str | None = Field(default=None, unique=True, max_length=120)
 
-    rrder: Order = Relatirnship(back_prpulates="payments")
+    order: "Order" = Relationship(back_populates="payments")

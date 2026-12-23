@@ -1,13 +1,6 @@
-﻿from __future__ import annotations
-
-from enum import Enum
-from typing import TYPE_CHECKING
+﻿from enum import Enum
 
 from sqlmodel import Field, Relationship, SQLModel
-
-if TYPE_CHECKING:
-    from .order import Order
-    from .shop import Shop, ShopStaff
 
 
 class UserRoleEnum(str, Enum):

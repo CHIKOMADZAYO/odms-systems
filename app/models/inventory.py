@@ -1,15 +1,9 @@
-﻿from __future__ import annotations
-
-from decimal import Decimal
+﻿from decimal import Decimal
 from enum import Enum
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from sqlalchemy import Column, Numeric, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
-
-if TYPE_CHECKING:
-    from .order import OrderItem
-    from .shop import Shop
 
 
 class SerializedItemStatus(str, Enum):
@@ -46,7 +40,7 @@ class Inventory(SQLModel, table=True):
     product_id: int = Field(foreign_key="product.id", unique=True, index=True)
     quantity_on_hand: int = Field(default=0, ge=0)
 
-    product: "Product" = Relationship(back_populates="inventory")
+    product: Product = Relationship(back_populates="inventory")
 
 
 class SerializedItem(SQLModel, table=True):
@@ -58,5 +52,5 @@ class SerializedItem(SQLModel, table=True):
     status: SerializedItemStatus = Field(default=SerializedItemStatus.AVAILABLE)
     order_item_id: int | None = Field(default=None, foreign_key="order_item.id", index=True)
 
-    product: "Product" = Relationship(back_populates="serialized_items")
+    product: Product = Relationship(back_populates="serialized_items")
     order_item: Optional["OrderItem"] = Relationship(back_populates="serialized_items")
